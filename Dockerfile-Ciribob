@@ -1,12 +1,10 @@
+# Packages the precompiled SRS server that scripts/build-image.sh downloads to ./install-build.
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled AS runtime
-
 WORKDIR /app
-# Copy the SRS server Linux CLI executable and startup script from the build context
-# The source binary path was choosed to be future proof if the binary build become part of the same pipeline
-# In order to build the container image properly, the docker build or pipeline must run in the context of the root of the repository
-COPY --chown=101:101 --chmod=+x ./install-build/ServerCommandLine-Linux/SRS-Server-Commandline-Linux .
 
-# Define the default command to run when the container starts
-# The entrypoint script will handle the application startup
-# Set the default command to run the server
+# The container's non-root user must be able to read this file, not only execute it:
+# a .NET single-file application opens its own executable to load its contents.
+COPY --chmod=0755 ./install-build/SRS-Server-Commandline-Linux ./SRS-Server-Commandline-Linux
+
+EXPOSE 5002/tcp 5002/udp
 ENTRYPOINT ["./SRS-Server-Commandline-Linux"]

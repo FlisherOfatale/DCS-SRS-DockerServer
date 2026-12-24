@@ -2,37 +2,39 @@ name: Check Update from SRS Repository
 
 on:
   schedule:
-    - cron: '30 2 * * *' # Runs daily at 2:30 AM
+    - cron: '30 2 * * *' # Daily: build new SRS releases
+    - cron: '0 4 1 * *'  # Monthly: rebuild the latest images to pick up base image security updates
   workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: 'Rebuild the latest stable images even if they already exist'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write # to keep the schedule enabled
+
 jobs:
   check-and-trigger:
     runs-on: ubuntu-latest
-      
+    timeout-minutes: 10
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4.2.2
-
-      - name: Make scripts executable
-        run: chmod +x scripts/*.sh
-
-      - name: Check SRS tags and trigger workflows if needed
+      # GitHub disables schedules after 60 days without repository activity.
+      # Enabling the workflow again on every run restarts that countdown.
+      - name: Keep the schedule enabled
         env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/check-for-update.yml/enable"
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check SRS releases and trigger missing builds
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
           PAT_REPO_DISPATCH: ${{ secrets.PAT_REPO_DISPATCH }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        run: |
-          # Validate required secrets are present
-          if [ -z "$PAT_REPO_DISPATCH" ]; then
-            echo "Error: PAT_REPO_DISPATCH secret is not set"
-            exit 1
-          fi
-          if [ -z "$DOCKERHUB_USERNAME" ]; then
-            echo "Error: DOCKERHUB_USERNAME secret is not set"  
-            exit 1
-          fi
-          
-          # Run the script which will:
-          # 1. Get the latest SRS release tag
-          # 2. Check if corresponding Docker Hub tags exist
-          # 3. Automatically trigger workflows for missing tags
-          scripts/check-git-release.sh
+          FORCE_REBUILD: ${{ inputs.force_rebuild || github.event.schedule == '0 4 1 * *' }}
+        run: scripts/check-git-release.sh
