@@ -1,0 +1,30 @@
+name: Test
+
+# Builds and starts both images without publishing them
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck -x scripts/*.sh
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [source, binary]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/build-image.sh ${{ matrix.variant }}
