@@ -1,0 +1,30 @@
+name: Update Docker Hub Page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - scripts/update-dockerhub-page.sh
+      - .github/workflows/dockerhub-page.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: dockerhub-page
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Copy the README to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: scripts/update-dockerhub-page.sh
